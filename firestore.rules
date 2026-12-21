@@ -1,0 +1,487 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId && request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'primaryRole', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'primaryRole',
+          'battingHand',
+          'bowlingStyle',
+          'accountMode',
+          'planTier',
+          'usageMonth',
+          'monthlyAnalysisCount',
+          'activeCoachId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.primaryRole in ['batter', 'bowler', 'allrounder']
+        && (!('battingHand' in data) || data.battingHand in ['right', 'left'])
+        && (!('bowlingStyle' in data) || data.bowlingStyle in ['pace', 'spin', 'none'])
+        && (!('accountMode' in data) || data.accountMode in ['player', 'coach'])
+        && (!('planTier' in data) || data.planTier in ['free', 'player_pro'])
+        && (!('usageMonth' in data) || (data.usageMonth is string && data.usageMonth.size() == 7 && data.usageMonth.matches('^[0-9]{4}-[0-9]{2}$')))
+        && (!('monthlyAnalysisCount' in data) || (data.monthlyAnalysisCount is number && data.monthlyAnalysisCount >= 0 && data.monthlyAnalysisCount <= 1000))
+        && (!('activeCoachId' in data) || isValidId(data.activeCoachId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnalysisSession(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'discipline',
+          'subType',
+          'handedness',
+          'cameraAngle',
+          'durationSec',
+          'summaryHeadline',
+          'strengthNote',
+          'primaryFocus',
+          'phases',
+          'faults',
+          'drills',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'discipline',
+          'subType',
+          'handedness',
+          'cameraAngle',
+          'durationSec',
+          'summaryHeadline',
+          'strengthNote',
+          'primaryFocus',
+          'phases',
+          'faults',
+          'drills',
+          'thumbnailDataUrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.discipline in ['batting', 'bowling']
+        && data.subType is string
+        && data.subType.size() >= 1
+        && data.subType.size() <= 64
+        && data.handedness in ['right', 'left']
+        && data.cameraAngle in ['side_on', 'behind_stumps', 'front_view']
+        && data.durationSec is number
+        && data.durationSec >= 0
+        && data.durationSec <= 600
+        && data.summaryHeadline is string
+        && data.summaryHeadline.size() >= 1
+        && data.summaryHeadline.size() <= 240
+        && data.strengthNote is string
+        && data.strengthNote.size() >= 1
+        && data.strengthNote.size() <= 500
+        && data.primaryFocus is string
+        && data.primaryFocus.size() >= 1
+        && data.primaryFocus.size() <= 300
+        && data.phases is list
+        && data.phases.size() >= 1
+        && data.phases.size() <= 10
+        && data.phases[0] is map
+        && data.faults is list
+        && data.faults.size() <= 6
+        && (data.faults.size() == 0 || data.faults[0] is map)
+        && data.drills is list
+        && data.drills.size() <= 8
+        && (data.drills.size() == 0 || data.drills[0] is map)
+        && (!('thumbnailDataUrl' in data) || (data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 150000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachMessage(data, userId, sessionId) {
+      return data.keys().hasAll(['ownerId', 'sessionId', 'role', 'text', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'sessionId', 'role', 'text', 'createdAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && data.role in ['user', 'assistant']
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 4000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCoachProfile(data, coachId) {
+      return data.keys().hasAll([
+          'coachId',
+          'ownerId',
+          'displayName',
+          'headline',
+          'bio',
+          'specialties',
+          'disciplines',
+          'credentialBadge',
+          'location',
+          'asyncReviewFeeUsd',
+          'monthlyCoachingFeeUsd',
+          'turnaroundHours',
+          'acceptingPlayers',
+          'ratingAvg',
+          'completedReviewsCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'coachId',
+          'ownerId',
+          'displayName',
+          'headline',
+          'bio',
+          'specialties',
+          'disciplines',
+          'credentialBadge',
+          'location',
+          'asyncReviewFeeUsd',
+          'monthlyCoachingFeeUsd',
+          'turnaroundHours',
+          'acceptingPlayers',
+          'ratingAvg',
+          'completedReviewsCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.coachId is string
+        && data.coachId == coachId
+        && data.ownerId is string
+        && data.ownerId == coachId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 80
+        && data.headline is string
+        && data.headline.size() >= 5
+        && data.headline.size() <= 140
+        && data.bio is string
+        && data.bio.size() >= 10
+        && data.bio.size() <= 800
+        && data.specialties is list
+        && data.specialties.size() >= 1
+        && data.specialties.size() <= 6
+        && data.specialties[0] is string
+        && data.specialties[0].size() >= 1
+        && data.specialties[0].size() <= 48
+        && data.disciplines is list
+        && data.disciplines.size() >= 1
+        && data.disciplines.size() <= 2
+        && data.disciplines.hasOnly(['batting', 'bowling'])
+        && data.credentialBadge is string
+        && data.credentialBadge.size() >= 2
+        && data.credentialBadge.size() <= 80
+        && data.location is string
+        && data.location.size() >= 2
+        && data.location.size() <= 80
+        && data.asyncReviewFeeUsd is number
+        && data.asyncReviewFeeUsd >= 5
+        && data.asyncReviewFeeUsd <= 500
+        && data.monthlyCoachingFeeUsd is number
+        && data.monthlyCoachingFeeUsd >= 20
+        && data.monthlyCoachingFeeUsd <= 1000
+        && data.turnaroundHours is number
+        && data.turnaroundHours >= 12
+        && data.turnaroundHours <= 168
+        && data.acceptingPlayers is bool
+        && data.ratingAvg is number
+        && data.ratingAvg >= 0
+        && data.ratingAvg <= 5
+        && data.completedReviewsCount is number
+        && data.completedReviewsCount >= 0
+        && data.completedReviewsCount <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachingRequest(data) {
+      return data.keys().hasAll([
+          'playerId',
+          'playerName',
+          'coachId',
+          'coachName',
+          'engagementType',
+          'priceUsd',
+          'platformFeePct',
+          'status',
+          'sessionTitle',
+          'discipline',
+          'subType',
+          'handedness',
+          'cameraAngle',
+          'primaryFocus',
+          'playerGoal',
+          'phasesSummary',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'playerId',
+          'playerName',
+          'coachId',
+          'coachName',
+          'engagementType',
+          'priceUsd',
+          'platformFeePct',
+          'status',
+          'sessionTitle',
+          'discipline',
+          'subType',
+          'handedness',
+          'cameraAngle',
+          'primaryFocus',
+          'playerGoal',
+          'keyframeDataUrl',
+          'phasesSummary',
+          'coachFeedback',
+          'coachCue',
+          'recommendedDrillTitle',
+          'recommendedDrillSteps',
+          'respondedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.playerId)
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 80
+        && isValidId(data.coachId)
+        && data.coachName is string
+        && data.coachName.size() >= 1
+        && data.coachName.size() <= 80
+        && data.engagementType in ['async_review', 'monthly_1on1']
+        && data.priceUsd is number
+        && data.priceUsd >= 5
+        && data.priceUsd <= 1000
+        && data.platformFeePct is number
+        && data.platformFeePct >= 0
+        && data.platformFeePct <= 30
+        && data.status in ['pending', 'in_review', 'completed', 'declined']
+        && data.sessionTitle is string
+        && data.sessionTitle.size() >= 1
+        && data.sessionTitle.size() <= 120
+        && data.discipline in ['batting', 'bowling']
+        && data.subType is string
+        && data.subType.size() >= 1
+        && data.subType.size() <= 64
+        && data.handedness in ['right', 'left']
+        && data.cameraAngle in ['side_on', 'behind_stumps', 'front_view']
+        && data.primaryFocus is string
+        && data.primaryFocus.size() >= 1
+        && data.primaryFocus.size() <= 300
+        && data.playerGoal is string
+        && data.playerGoal.size() >= 1
+        && data.playerGoal.size() <= 600
+        && (!('keyframeDataUrl' in data) || (data.keyframeDataUrl is string && data.keyframeDataUrl.size() <= 150000))
+        && data.phasesSummary is string
+        && data.phasesSummary.size() >= 1
+        && data.phasesSummary.size() <= 1200
+        && (!('coachFeedback' in data) || (data.coachFeedback is string && data.coachFeedback.size() <= 2500))
+        && (!('coachCue' in data) || (data.coachCue is string && data.coachCue.size() <= 240))
+        && (!('recommendedDrillTitle' in data) || (data.recommendedDrillTitle is string && data.recommendedDrillTitle.size() <= 120))
+        && (!('recommendedDrillSteps' in data) || (data.recommendedDrillSteps is list && data.recommendedDrillSteps.size() <= 5 && (data.recommendedDrillSteps.size() == 0 || data.recommendedDrillSteps[0] is string)))
+        && (!('respondedAt' in data) || data.respondedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'primaryRole',
+          'battingHand',
+          'bowlingStyle',
+          'accountMode',
+          'planTier',
+          'usageMonth',
+          'monthlyAnalysisCount',
+          'activeCoachId',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /sessions/{sessionId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId);
+        allow list: if isVerifiedOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidAnalysisSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidAnalysisSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'drills', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId);
+
+        match /messages/{messageId} {
+          allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && isValidId(messageId);
+          allow list: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(messageId)
+            && isValidCoachMessage(incoming(), userId, sessionId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId))
+            && get(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+          allow update: if false;
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && isValidId(messageId);
+        }
+      }
+    }
+
+    match /coaches/{coachId} {
+      allow get: if isValidId(coachId)
+        && ((resource == null && isSignedIn() && coachId == request.auth.uid)
+          || (resource != null && (resource.data.acceptingPlayers == true || (isSignedIn() && resource.data.ownerId == request.auth.uid))));
+      allow list: if resource.data.acceptingPlayers == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedOwner(coachId)
+        && isValidId(coachId)
+        && isValidCoachProfile(incoming(), coachId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(coachId)
+        && isValidId(coachId)
+        && isValidCoachProfile(incoming(), coachId)
+        && incoming().coachId == existing().coachId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'headline',
+          'bio',
+          'specialties',
+          'disciplines',
+          'credentialBadge',
+          'location',
+          'asyncReviewFeeUsd',
+          'monthlyCoachingFeeUsd',
+          'turnaroundHours',
+          'acceptingPlayers',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /coachingRequests/{requestId} {
+      allow get: if isSignedIn()
+        && isValidId(requestId)
+        && (existing().playerId == request.auth.uid || existing().coachId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.playerId == request.auth.uid || resource.data.coachId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(requestId)
+        && isValidCoachingRequest(incoming())
+        && incoming().playerId == request.auth.uid
+        && incoming().status == 'pending'
+        && !('coachFeedback' in incoming())
+        && !('coachCue' in incoming())
+        && !('recommendedDrillTitle' in incoming())
+        && !('recommendedDrillSteps' in incoming())
+        && !('respondedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/coaches/$(incoming().coachId));
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(requestId)
+        && isValidCoachingRequest(incoming())
+        && incoming().playerId == existing().playerId
+        && incoming().coachId == existing().coachId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['pending', 'in_review']
+        && (
+          (request.auth.uid == existing().coachId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'coachFeedback',
+              'coachCue',
+              'recommendedDrillTitle',
+              'recommendedDrillSteps',
+              'respondedAt',
+              'updatedAt'
+            ])
+            && (!('respondedAt' in incoming()) || incoming().respondedAt == request.time)
+          )
+          ||
+          (request.auth.uid == existing().playerId
+            && existing().status == 'pending'
+            && incoming().status == 'declined'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+  }
+}

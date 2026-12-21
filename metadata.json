@@ -1,0 +1,6 @@
+{
+  "name": "PitchSide Lab",
+  "description": "AI-powered cricket batting and bowling technique analyzer for self-coached players with slow-motion pose overlays, biomechanical diagnostics, and corrective drill plans.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,447 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated cricket player profile, plan tier, monthly analysis quota, and active portal mode.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "primaryRole": {
+          "type": "string",
+          "enum": ["batter", "bowler", "allrounder"]
+        },
+        "battingHand": {
+          "type": "string",
+          "enum": ["right", "left"]
+        },
+        "bowlingStyle": {
+          "type": "string",
+          "enum": ["pace", "spin", "none"]
+        },
+        "accountMode": {
+          "type": "string",
+          "enum": ["player", "coach"]
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["free", "player_pro"]
+        },
+        "usageMonth": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "monthlyAnalysisCount": {
+          "type": "number"
+        },
+        "activeCoachId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "primaryRole", "createdAt", "updatedAt"]
+    },
+    "AnalysisSession": {
+      "title": "AnalysisSession",
+      "description": "Saved cricket batting or bowling technique analysis report and drill progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "discipline": {
+          "type": "string",
+          "enum": ["batting", "bowling"]
+        },
+        "subType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "handedness": {
+          "type": "string",
+          "enum": ["right", "left"]
+        },
+        "cameraAngle": {
+          "type": "string",
+          "enum": ["side_on", "behind_stumps", "front_view"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "summaryHeadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "strengthNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "primaryFocus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "phases": {
+          "type": "array",
+          "description": "Detected biomechanical phases with timestamps and joint telemetry."
+        },
+        "faults": {
+          "type": "array",
+          "description": "Prioritized technique faults identified by Gemini multimodal analysis."
+        },
+        "drills": {
+          "type": "array",
+          "description": "Corrective drills and completion state."
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "discipline",
+        "subType",
+        "handedness",
+        "cameraAngle",
+        "durationSec",
+        "summaryHeadline",
+        "strengthNote",
+        "primaryFocus",
+        "phases",
+        "faults",
+        "drills",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Follow-up coaching conversation message tied to a technique analysis session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sessionId", "role", "text", "createdAt"]
+    },
+    "CoachProfile": {
+      "title": "CoachProfile",
+      "description": "Publicly discoverable cricket specialist coach profile without PII.",
+      "type": "object",
+      "properties": {
+        "coachId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 140
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 800
+        },
+        "specialties": {
+          "type": "array",
+          "description": "Up to 6 coaching specialties."
+        },
+        "disciplines": {
+          "type": "array",
+          "description": "Coaching disciplines supported (batting and/or bowling)."
+        },
+        "credentialBadge": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "asyncReviewFeeUsd": {
+          "type": "number"
+        },
+        "monthlyCoachingFeeUsd": {
+          "type": "number"
+        },
+        "turnaroundHours": {
+          "type": "number"
+        },
+        "acceptingPlayers": {
+          "type": "boolean"
+        },
+        "ratingAvg": {
+          "type": "number"
+        },
+        "completedReviewsCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "coachId",
+        "ownerId",
+        "displayName",
+        "headline",
+        "bio",
+        "specialties",
+        "disciplines",
+        "credentialBadge",
+        "location",
+        "asyncReviewFeeUsd",
+        "monthlyCoachingFeeUsd",
+        "turnaroundHours",
+        "acceptingPlayers",
+        "ratingAvg",
+        "completedReviewsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachingRequest": {
+      "title": "CoachingRequest",
+      "description": "Shared 1-on-1 coaching or async video review request between a player and a coach.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "coachId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "coachName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "engagementType": {
+          "type": "string",
+          "enum": ["async_review", "monthly_1on1"]
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "platformFeePct": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_review", "completed", "declined"]
+        },
+        "sessionTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "discipline": {
+          "type": "string",
+          "enum": ["batting", "bowling"]
+        },
+        "subType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "handedness": {
+          "type": "string",
+          "enum": ["right", "left"]
+        },
+        "cameraAngle": {
+          "type": "string",
+          "enum": ["side_on", "behind_stumps", "front_view"]
+        },
+        "primaryFocus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "playerGoal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "keyframeDataUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "phasesSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "coachFeedback": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "coachCue": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "recommendedDrillTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "recommendedDrillSteps": {
+          "type": "array",
+          "description": "Up to 5 actionable drill steps from the coach."
+        },
+        "respondedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "playerId",
+        "playerName",
+        "coachId",
+        "coachName",
+        "engagementType",
+        "priceUsd",
+        "platformFeePct",
+        "status",
+        "sessionTitle",
+        "discipline",
+        "subType",
+        "handedness",
+        "cameraAngle",
+        "primaryFocus",
+        "playerGoal",
+        "phasesSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile, subscription tier, quota counter, and portal preferences."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AnalysisSession" },
+      "description": "Saved cricket batting and bowling biomechanical analysis reports owned by the user."
+    },
+    "/users/{userId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "Contextual AI coaching Q&A messages linked to a specific analysis session."
+    },
+    "/coaches/{coachId}": {
+      "schema": { "$ref": "#/entities/CoachProfile" },
+      "description": "Public coach directory profiles listing specialties, credentials, and 1-on-1 rates without PII."
+    },
+    "/coachingRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CoachingRequest" },
+      "description": "Two-party coaching review and 1-on-1 coaching requests scoped strictly to playerId and coachId."
+    }
+  }
+}
